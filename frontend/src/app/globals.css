@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/* Design tokens: terrace-and-ticket palette, two typefaces, a fixed type scale. */
+@theme inline {
+  --color-pitch: #0f5132;
+  --color-terrace: #12251a;
+  --color-chalk: #f5f6f0;
+  --color-scarf: #ffffff;
+  --color-stub: #f2c230;
+  --color-stub-deep: #dfae14;
+  --color-muted: #4a5b50;
+  --color-line: #d3d8cb;
+  --color-edge: #7b8c80;
+  --color-warn: #8a5300;
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-familjen), system-ui, sans-serif;
+}
+
+/* Type scale for headlines (plain variables: @theme drops unused ones). */
+:root {
+  color-scheme: light;
+  --text-display: clamp(4.5rem, 20vw, 7.5rem);
+  --text-title: clamp(2.5rem, 7vw, 3.75rem);
+  --text-heading: 2rem;
+}
+
+body {
+  background: var(--color-chalk);
+  color: var(--color-terrace);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* Headlines share the display face. */
+@layer base {
+  h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.01em;
+  }
+  h1 { font-size: var(--text-title); }
+  h2 { font-size: var(--text-heading); }
+}
+
+/* Visible keyboard focus everywhere; yellow on dark surfaces. */
+:focus-visible {
+  outline: 3px solid var(--color-pitch);
+  outline-offset: 2px;
+}
+.on-dark :focus-visible {
+  outline-color: var(--color-stub);
+}
+
+/* Ticket perforation: dashed edge with notches. Horizontal by default, vertical from 40rem when .perf-side. */
+.ticket {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  background: var(--color-scarf);
+}
+.perf {
+  position: relative;
+  border-top: 2px dashed var(--color-edge);
+}
+.perf::before,
+.perf::after {
+  content: "";
+  position: absolute;
+  top: calc(-0.625rem - 1px);
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  background: var(--color-chalk);
+}
+.perf::before { left: -0.625rem; }
+.perf::after { right: -0.625rem; }
+@media (min-width: 40rem) {
+  .perf-side { border-top: 0; border-left: 2px dashed var(--color-edge); }
+  .perf-side::before,
+  .perf-side::after { left: calc(-0.625rem - 1px); right: auto; }
+  .perf-side::after { top: auto; bottom: calc(-0.625rem - 1px); }
+}
+
+/* Hero scarf: vertical green and white stripes that slide in once on load. */
+.scarf {
+  background: repeating-linear-gradient(90deg, var(--color-pitch) 0 1.75rem, var(--color-scarf) 1.75rem 3.5rem);
+}
+@keyframes scarf-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scarf { animation: scarf-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}
