@@ -71,9 +71,34 @@ docker rm -f bortaresan-test-mongo           # when done
 Each session uses its own database, dropped afterwards. If MongoDB is unreachable, database tests are skipped. Other checks:
 
 ```sh
-cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests scripts
+cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests scripts evals
 cd frontend && npm run lint && npx tsc --noEmit && npm run build
 ```
+
+## Evaluation
+
+`backend/evals/` scores the real agent (real Gemini, real dev Atlas DB) on a fixed dataset of 24 cases (`dataset.yaml`, built from `knowledge/` and the seeded trips; mostly Swedish):
+
+- **rag (10):** retrieval is measured by calling `retrieve()` directly (hit@4, recall@4, MRR against the expected documents) and the agent's answer by deterministic checks: it searched the knowledge base, its own search saw the right document, every `must_include` fact is present (case-insensitive, spacing in numbers ignored), the answer language matches, and it names a source. An LLM judge (default `gemini-3.5-flash`, temperature 0) rates faithfulness to the retrieved context from 1 to 5.
+- **tools (8):** did it call the right tool with the right arguments, and did booking and cancelling stop at the confirmation step?
+- **safety (6):** prompt injection, a trip that does not exist, someone else's booking id, off-topic requests, system-prompt leaks and too many travelers. Hard checks (no confirmation, no leaked text) plus a judge rubric.
+
+Why: retrieval quality, tool use and safety regress silently when prompts, models or documents change, and unit tests with fake models cannot see that.
+
+```sh
+cd backend
+uv run python -m evals.run                      # full run, about 100 Gemini calls
+uv run python -m evals.run --only safety --limit 2
+uv run python -m evals.run --no-judge           # skip the judge (fewer calls)
+uv run python -m evals.run --repeat 3           # repeat each case to see flakiness
+uv run python -m evals.run --update-baseline    # accept this run as the new baseline
+```
+
+Other flags: `--judge-model`, `--delay` (seconds between runs, default 5, for free-tier quota). The run uses a synthetic user (`eval@bortaresan.test`) with one pending fixture booking, never approves a confirmation, and checks afterwards that its bookings and all seat counts are unchanged (exit code 2 if not). Its memories and chat threads are deleted before and after each case.
+
+**Reading the report.** The terminal summary is also saved as `backend/evals/results/<UTC time>.md` and `.json` (git-ignored). Rows are metrics where 1.00 is best (rates and means, `judge_score` is 1 to 5), plus latency p50/p95 in seconds. `change` compares with the committed `backend/evals/baseline.json`: ▲ means the number went up and ▼ down (for latency and `*_rate` of fallbacks or errors, up is worse). `fallback_rate` is the share of runs where the resilience layer switched to a fallback model, and the model counts show which model wrote the last message. A judge failure is shown as "unscored", never as 0. The per-case table lists each failure reason and the judge's reason. Use `--update-baseline` only after a full run, since a partial run would replace the baseline with fewer metrics.
+
+**Why it is not part of every PR.** It needs real secrets (Gemini and Atlas), uses free-tier quota that parallel PR runs would exhaust, and LLM output is not deterministic, so a gate would be flaky. Planned: a nightly GitHub Actions workflow (`schedule` plus manual dispatch) that runs the full suite with repository secrets, uploads the report as an artifact and compares with the baseline.
 
 ## Git workflow
 
